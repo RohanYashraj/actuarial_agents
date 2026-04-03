@@ -1,51 +1,128 @@
-# Welcome to your Convex + Next.js + Clerk app
+# Actuarial Agents (Reserving-First MVP)
 
-This is a [Convex](https://convex.dev/) project created with [`npm create convex`](https://www.npmjs.com/package/create-convex).
+This repository implements a reserving-first, multi-agent architecture with:
 
-After the initial setup (<2 minutes) you'll have a working full-stack app using:
+- Next.js + Clerk frontend
+- Convex for app-layer state, auth-boundary, and workflow persistence
+- FastAPI (Python) backend for deterministic actuarial compute
+- LangGraph as the orchestration runtime
+- Skill-file driven behavior policy (versioned skill profiles)
 
-- Convex as your backend (database, server logic)
-- [React](https://react.dev/) as your frontend (web page interactivity)
-- [Next.js](https://nextjs.org/) for optimized web hosting and page routing
-- [Tailwind](https://tailwindcss.com/) for building great looking accessible UI
-- [Clerk](https://clerk.com/) for authentication
+## 1) Prerequisites
 
-## Get started
+- Node.js 20+
+- npm 10+
+- Python 3.12+
+- [uv](https://docs.astral.sh/uv/getting-started/installation/)
+- Convex account + deployment
+- Clerk app configured for the frontend
 
-If you just cloned this codebase and didn't use `npm create convex`, run:
+## 2) Environment Variables
 
+Create/update `.env.local` in project root:
+
+```bash
+# Clerk
+NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY=...
+CLERK_SECRET_KEY=...
+CLERK_JWT_ISSUER_DOMAIN=...
+
+# Convex
+CONVEX_DEPLOYMENT=...
+NEXT_PUBLIC_CONVEX_URL=...
+NEXT_PUBLIC_CONVEX_SITE_URL=...
+
+# FastAPI service integration
+FASTAPI_BASE_URL=http://127.0.0.1:8000
+SERVICE_SHARED_SECRET=your-shared-secret
 ```
+
+Create `backend/.env`:
+
+```bash
+SERVICE_SHARED_SECRET=your-shared-secret
+GEMINI_API_KEY=...
+GEMINI_MODEL=gemini-2.5-flash
+```
+
+`SERVICE_SHARED_SECRET` must match in root `.env.local` and `backend/.env`.
+
+Also set required secrets in Convex dashboard env variables for your deployment:
+
+- `CLERK_JWT_ISSUER_DOMAIN`
+- `FASTAPI_BASE_URL`
+- `SERVICE_SHARED_SECRET`
+
+## 3) Install Dependencies
+
+Install JS dependencies:
+
+```bash
 npm install
+```
+
+Set up Python backend with `uv`:
+
+```bash
+cd backend
+uv sync
+cd ..
+```
+
+## 4) Run the Application
+
+Use three terminals:
+
+Terminal 1 (Next.js + Convex):
+
+```bash
 npm run dev
 ```
 
-If you're reading this README on GitHub and want to use this template, run:
+Terminal 2 (FastAPI via uv):
 
+```bash
+npm run dev:api
 ```
-npm create convex@latest -- -t nextjs-clerk
+
+Terminal 3 (optional, tests):
+
+```bash
+npm run test:python
 ```
 
-Then:
+## 5) Test Frontend Flow
 
-1. Open your app. There should be a "Claim your application" button from Clerk in the bottom right of your app.
-2. Follow the steps to claim your application and link it to this app.
-3. Follow step 3 in the [Convex Clerk onboarding guide](https://docs.convex.dev/auth/clerk#get-started) to create a Convex JWT template.
-4. Uncomment the Clerk provider in `convex/auth.config.ts`
-5. Paste the Issuer URL as `CLERK_JWT_ISSUER_DOMAIN` to your dev deployment environment variable settings on the Convex dashboard (see [docs](https://docs.convex.dev/auth/clerk#configuring-dev-and-prod-instances))
+1. Open `http://localhost:3000`
+2. Sign in with Clerk
+3. In **Reserving Workflow Tester**:
+   - set dataset name
+   - provide triangle JSON payload
+   - click **Create Dataset + Run Reserving**
+4. Select a run in **Recent Runs** and inspect the output in **Selected Run Details**
 
-If you want to sync Clerk user data via webhooks, check out this [example repo](https://github.com/thomasballinger/convex-clerk-users-table/).
+The frontend calls Convex functions, which call FastAPI for deterministic reserving compute and persist audit/results back into Convex.
 
-## Learn more
+## 6) Key Commands
 
-To learn more about developing your project with Convex, check out:
+```bash
+# TypeScript check
+npx tsc --noEmit
 
-- The [Tour of Convex](https://docs.convex.dev/get-started) for a thorough introduction to Convex principles.
-- The rest of [Convex docs](https://docs.convex.dev/) to learn about all Convex features.
-- [Stack](https://stack.convex.dev/) for in-depth articles on advanced topics.
+# Python tests (uv)
+npm run test:python
 
-## Join the community
+# Lint (note: current repo has an ESLint/react plugin compatibility issue unrelated to this workflow)
+npm run lint
+```
 
-Join thousands of developers building full-stack apps with Convex:
+## 7) Core Paths
 
-- Join the [Convex Discord community](https://convex.dev/community) to get help in real-time.
-- Follow [Convex on GitHub](https://github.com/get-convex/), star and contribute to the open-source implementation of Convex.
+- Frontend test page: `app/page.tsx`
+- Convex reserving API/orchestration: `convex/reserving.ts`
+- Convex schema: `convex/schema.ts`
+- FastAPI app: `backend/actuarial_api/main.py`
+- FastAPI reserving route: `backend/actuarial_api/routers/reserving.py`
+- LangGraph flow: `backend/actuarial_api/workflows/graph_builder.py`
+- Skills: `backend/actuarial_api/skills/`
+- Agent plugin registry: `backend/actuarial_api/agents/`

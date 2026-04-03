@@ -6,10 +6,12 @@
     "dev": "npm-run-all --parallel dev:frontend dev:backend",
     "dev:frontend": "next dev",
     "dev:backend": "convex dev",
+    "dev:api": "cd backend && uv run uvicorn actuarial_api.main:app --reload",
     "predev": "convex dev --until-success && convex dashboard",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint ."
+    "lint": "eslint .",
+    "test:python": "cd backend && uv run pytest"
   },
   "dependencies": {
     "@clerk/clerk-react": "^5.61.3",

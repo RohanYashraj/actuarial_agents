@@ -1,0 +1,28 @@
+[project]
+name = "actuarial-api"
+version = "0.1.0"
+description = "FastAPI + LangGraph backend for actuarial reserving orchestration"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+  "fastapi",
+  "uvicorn[standard]",
+  "pydantic",
+  "pydantic-settings",
+  "httpx",
+  "langgraph",
+  "langchain-core",
+  "langchain-google-genai",
+  "PyYAML",
+  "numpy",
+]
+
+[dependency-groups]
+dev = [
+  "pytest",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+

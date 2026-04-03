@@ -1,30 +1,21 @@
 "use client";
 
-import {
-  Authenticated,
-  Unauthenticated,
-  useMutation,
-  useQuery,
-} from "convex/react";
+import { useMemo, useState } from "react";
+import { Authenticated, Unauthenticated, useAction, useMutation, useQuery } from "convex/react";
+import { SignInButton, SignUpButton, UserButton } from "@clerk/nextjs";
 import { api } from "../convex/_generated/api";
-import Link from "next/link";
-import { SignUpButton } from "@clerk/nextjs";
-import { SignInButton } from "@clerk/nextjs";
-import { UserButton } from "@clerk/nextjs";
 
 export default function Home() {
   return (
     <>
       <header className="sticky top-0 z-10 bg-background p-4 border-b-2 border-slate-200 dark:border-slate-800 flex flex-row justify-between items-center">
-        Convex + Next.js + Clerk
+        Actuarial Agents Test Console
         <UserButton />
       </header>
       <main className="p-8 flex flex-col gap-8">
-        <h1 className="text-4xl font-bold text-center">
-          Convex + Next.js + Clerk
-        </h1>
+        <h1 className="text-3xl font-bold text-center">Reserving Workflow Tester</h1>
         <Authenticated>
-          <Content />
+          <ReservingTester />
         </Authenticated>
         <Unauthenticated>
           <SignInForm />
@@ -37,7 +28,7 @@ export default function Home() {
 function SignInForm() {
   return (
     <div className="flex flex-col gap-8 w-96 mx-auto">
-      <p>Log in to see the numbers</p>
+      <p>Log in to test the reserving orchestration flow.</p>
       <SignInButton mode="modal">
         <button className="bg-foreground text-background px-4 py-2 rounded-md">
           Sign in
@@ -52,115 +43,132 @@ function SignInForm() {
   );
 }
 
-function Content() {
-  const { viewer, numbers } =
-    useQuery(api.myFunctions.listNumbers, {
-      count: 10,
-    }) ?? {};
-  const addNumber = useMutation(api.myFunctions.addNumber);
+function ReservingTester() {
+  const createDataset = useMutation(api.reserving.createDataset);
+  const runReservingWorkflow = useAction(api.reserving.runReservingWorkflow);
+  const runs = useQuery(api.reserving.listMyRuns, { limit: 10 }) ?? [];
 
-  if (viewer === undefined || numbers === undefined) {
+  const [datasetName, setDatasetName] = useState("sample-triangle");
+  const [triangleText, setTriangleText] = useState("[[120, 160, 190], [95, 130], [70]]");
+  const [selectedRunId, setSelectedRunId] = useState<string | null>(null);
+  const [isRunning, setIsRunning] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const runDetails = useQuery(
+    api.reserving.getRunById,
+    selectedRunId ? { runId: selectedRunId as never } : "skip",
+  );
+
+  const selectedRun = useMemo(() => runs.find((run) => run._id === selectedRunId), [runs, selectedRunId]);
+
+  if (runs === undefined) {
     return (
       <div className="mx-auto">
-        <p>loading... (consider a loading skeleton)</p>
+        <p>Loading workflow console...</p>
       </div>
     );
   }
 
+  async function onRunWorkflow() {
+    setError(null);
+    setIsRunning(true);
+    try {
+      const trianglePayload = JSON.parse(triangleText);
+      const datasetId = await createDataset({
+        name: datasetName,
+        payload: trianglePayload,
+        sourceType: "manual",
+      });
+      const run = await runReservingWorkflow({
+        datasetId,
+        method: "chain_ladder",
+        assumptions: {},
+        skillId: "reserving-default",
+        skillVersion: "v1",
+      });
+      setSelectedRunId(run.runId);
+    } catch (runError) {
+      setError(runError instanceof Error ? runError.message : "Failed to run workflow");
+    } finally {
+      setIsRunning(false);
+    }
+  }
+
   return (
-    <div className="flex flex-col gap-8 max-w-lg mx-auto">
-      <p>Welcome {viewer ?? "Anonymous"}!</p>
-      <p>
-        Click the button below and open this page in another window - this data
-        is persisted in the Convex cloud database!
-      </p>
-      <p>
+    <div className="flex flex-col gap-6 max-w-5xl mx-auto">
+      <div className="rounded-md border border-slate-300 dark:border-slate-700 p-4 flex flex-col gap-3">
+        <h2 className="text-xl font-semibold">Run Reserving Workflow</h2>
+        <label className="text-sm font-medium">Dataset name</label>
+        <input
+          className="border rounded px-3 py-2 bg-transparent"
+          value={datasetName}
+          onChange={(e) => setDatasetName(e.target.value)}
+        />
+        <label className="text-sm font-medium">Triangle JSON payload</label>
+        <textarea
+          className="border rounded px-3 py-2 bg-transparent font-mono text-sm min-h-28"
+          value={triangleText}
+          onChange={(e) => setTriangleText(e.target.value)}
+        />
         <button
-          className="bg-foreground text-background text-sm px-4 py-2 rounded-md"
-          onClick={() => {
-            void addNumber({ value: Math.floor(Math.random() * 10) });
-          }}
+          className="bg-foreground text-background text-sm px-4 py-2 rounded-md w-fit disabled:opacity-50"
+          onClick={() => void onRunWorkflow()}
+          disabled={isRunning}
         >
-          Add a random number
+          {isRunning ? "Running..." : "Create Dataset + Run Reserving"}
         </button>
-      </p>
-      <p>
-        Numbers:{" "}
-        {numbers?.length === 0
-          ? "Click the button!"
-          : (numbers?.join(", ") ?? "...")}
-      </p>
-      <p>
-        Edit{" "}
-        <code className="text-sm font-bold font-mono bg-slate-200 dark:bg-slate-800 px-1 py-0.5 rounded-md">
-          convex/myFunctions.ts
-        </code>{" "}
-        to change your backend
-      </p>
-      <p>
-        Edit{" "}
-        <code className="text-sm font-bold font-mono bg-slate-200 dark:bg-slate-800 px-1 py-0.5 rounded-md">
-          app/page.tsx
-        </code>{" "}
-        to change your frontend
-      </p>
-      <p>
-        See the{" "}
-        <Link href="/server" className="underline hover:no-underline">
-          /server route
-        </Link>{" "}
-        for an example of loading data in a server component
-      </p>
-      <div className="flex flex-col">
-        <p className="text-lg font-bold">Useful resources:</p>
-        <div className="flex gap-2">
-          <div className="flex flex-col gap-2 w-1/2">
-            <ResourceCard
-              title="Convex docs"
-              description="Read comprehensive documentation for all Convex features."
-              href="https://docs.convex.dev/home"
-            />
-            <ResourceCard
-              title="Stack articles"
-              description="Learn about best practices, use cases, and more from a growing
-            collection of articles, videos, and walkthroughs."
-              href="https://www.typescriptlang.org/docs/handbook/2/basic-types.html"
-            />
-          </div>
-          <div className="flex flex-col gap-2 w-1/2">
-            <ResourceCard
-              title="Templates"
-              description="Browse our collection of templates to get started quickly."
-              href="https://www.convex.dev/templates"
-            />
-            <ResourceCard
-              title="Discord"
-              description="Join our developer community to ask questions, trade tips & tricks,
-            and show off your projects."
-              href="https://www.convex.dev/community"
-            />
-          </div>
+        {error ? <p className="text-sm text-red-600 dark:text-red-400">{error}</p> : null}
+      </div>
+
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div className="rounded-md border border-slate-300 dark:border-slate-700 p-4">
+          <h3 className="font-semibold mb-2">Recent Runs</h3>
+          {runs.length === 0 ? (
+            <p className="text-sm text-slate-500">No runs yet.</p>
+          ) : (
+            <ul className="flex flex-col gap-2">
+              {runs.map((run) => (
+                <li key={run._id}>
+                  <button
+                    className={`w-full text-left p-2 rounded border ${
+                      run._id === selectedRunId
+                        ? "border-slate-900 dark:border-white"
+                        : "border-slate-300 dark:border-slate-700"
+                    }`}
+                    onClick={() => setSelectedRunId(run._id)}
+                  >
+                    <div className="text-sm font-medium">{run._id}</div>
+                    <div className="text-xs text-slate-500">Status: {run.status}</div>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+
+        <div className="rounded-md border border-slate-300 dark:border-slate-700 p-4">
+          <h3 className="font-semibold mb-2">Selected Run Details</h3>
+          {!selectedRunId ? (
+            <p className="text-sm text-slate-500">Select a run to inspect details.</p>
+          ) : (
+            <div className="flex flex-col gap-2 text-sm">
+              <p>
+                <span className="font-medium">Run ID:</span> {selectedRunId}
+              </p>
+              <p>
+                <span className="font-medium">Status:</span> {selectedRun?.status}
+              </p>
+              <div>
+                <p className="font-medium">API response snapshot:</p>
+                <pre className="text-xs bg-slate-100 dark:bg-slate-900 p-2 rounded overflow-auto max-h-72">
+                  {JSON.stringify(runDetails, null, 2)}
+                </pre>
+              </div>
+            </div>
+          )}
         </div>
       </div>
     </div>
   );
 }
 
-function ResourceCard({
-  title,
-  description,
-  href,
-}: {
-  title: string;
-  description: string;
-  href: string;
-}) {
-  return (
-    <div className="flex flex-col gap-2 bg-slate-200 dark:bg-slate-800 p-4 rounded-md h-28 overflow-auto">
-      <a href={href} className="text-sm underline hover:no-underline">
-        {title}
-      </a>
-      <p className="text-xs">{description}</p>
-    </div>
-  );
-}

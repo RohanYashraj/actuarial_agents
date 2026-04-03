@@ -4,7 +4,7 @@ overview: Scaffold a core-functionality-first actuarial multi-agent system on yo
 todos:
   - id: enable-clerk-convex-auth
     content: Wire Clerk JWT provider in Convex auth config and enforce user-scoped access patterns.
-    status: pending
+    status: completed
   - id: bootstrap-fastapi-service
     content: Create a Python FastAPI service skeleton with health, versioned API routes, and environment management.
     status: pending
@@ -19,19 +19,19 @@ todos:
     status: pending
   - id: define-actuarial-schema
     content: Add auditable reserving workflow tables and status models in Convex schema to track FastAPI job lifecycle.
-    status: pending
+    status: completed
   - id: implement-deterministic-tools
     content: Implement deterministic triangle validation and chain ladder modules in Python with typed response contracts.
-    status: pending
+    status: completed
   - id: build-reserving-orchestrator
     content: Implement FastAPI reserving orchestration endpoint and Convex integration calls with persistent run logs.
-    status: pending
+    status: completed
   - id: add-tests-and-audit-guards
     content: Add unit/integration tests and deterministic safety checks for run outputs.
-    status: pending
+    status: completed
   - id: prepare-multi-agent-boundary
     content: Add graph-like workflow state and interfaces to support LangGraph-based multi-agent expansion.
-    status: pending
+    status: completed
 isProject: false
 ---
 
